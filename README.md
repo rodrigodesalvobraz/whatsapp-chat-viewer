@@ -1,6 +1,6 @@
 # WhatsApp Chat Viewer
 
-WhatsApp's built-in chat export produces a plain text file and a folder of loose media files, which is hard to read and navigate. This tool generates a clean, browsable HTML page from that export, with embedded images, videos, audio players, PDFs, and optional audio transcriptions, and image and PDF descriptions. These latter elements are particularly useful for search and automatic processing of long conversations.
+WhatsApp's built-in chat export produces a plain text file and a folder of loose media files, which is hard to read and navigate. This tool generates a clean, browsable dark-mode WhatsApp-style HTML page from that export, with embedded images, videos, PDFs, waveform voice note players, call cards, deleted-message bubbles, and optional audio transcriptions and media descriptions. These latter elements are particularly useful for search and automatic processing of long conversations.
 
 ![Screenshot](sample/screenshot.png)
 
@@ -10,7 +10,7 @@ WhatsApp's built-in chat export produces a plain text file and a folder of loose
 pip install -r requirements.txt
 ```
 
-For audio transcription, image descriptions, and PDF descriptions, set your OpenAI API key:
+Audio transcription runs locally with Whisper by default. The multilingual `large-v3` model is downloaded on first use; no API key or paid service is needed. For OpenAI-powered correction or media descriptions, set an API key:
 
 ```
 # Linux/macOS
@@ -28,15 +28,22 @@ setx OPENAI_API_KEY "sk-..."
 python whatsapp_viewer.py --dir "path/to/chat/folder"
 ```
 
-This expects a `chat.txt` file and media files inside the folder, and generates `output.html` there.
+This expects a `chat.txt` file and media files inside the folder, and generates `output/output.html` (the `output/` folder is created automatically and ignored by Git).
 
-### Custom file names
+### Custom file names and chat title
 
 ```
-python whatsapp_viewer.py "my_chat.txt" --dir "path/to/folder" --me "YourName"
+python whatsapp_viewer.py "my_chat.txt" --dir "path/to/folder" --me "YourName" --chat-title "Group Name"
 ```
 
-The `--me` flag aligns your messages to the right.
+The `--me` flag aligns your messages to the right with double blue checkmarks, and `--chat-title` sets the title in the header.
+
+### Features
+
+- **Dark-mode WhatsApp UI:** Header action icons, tiled doodle wallpaper, sent/received bubbles with tails, read checkmarks, date dividers, and a bottom `Message` bar with sticker, paperclip, camera, and microphone icons.
+- **Voice notes:** Extracts real audio durations and 38-bar waveform amplitudes (via PyAV) with interactive play/pause, scrubbing, and sender avatar microphone badges.
+- **Call logs & deleted messages:** Renders `Call failed`, `Voice call`, and `Video call` log lines as call cards, and `You deleted this message` / `This message was deleted` with the ban icon and italic text.
+- **Multilingual text:** Includes Malayalam font fallbacks (`Noto Sans Malayalam`, `Nirmala UI`, `Kartika`) alongside standard sans-serif fonts.
 
 ### Message permalinks
 
@@ -50,7 +57,7 @@ If two messages have identical content, the viewer appends a numeric suffix to k
 
 ### Audio transcription
 
-Transcribe all audio files using OpenAI's speech-to-text API:
+Transcribe all audio files locally with Whisper:
 
 ```
 python whatsapp_viewer.py "chat.txt" --dir "path/to/folder" --transcribe
@@ -62,7 +69,16 @@ Transcribe only the first N audios (useful for testing):
 python whatsapp_viewer.py "chat.txt" --dir "path/to/folder" --transcribe --transcribe-only-x-audios 5
 ```
 
-Transcriptions are cached as `.original.txt` files next to each audio file. Re-running the command skips already-transcribed audios.
+The local multilingual model detects the spoken language from each recording. Transcriptions are cached as `.original.txt` files next to each audio file. Re-running the command skips already-transcribed audios. The exported HTML labels these as automated transcripts and keeps the original audio file linked beside each transcript.
+
+If automatic model download is blocked, download the public model once and point the viewer to it:
+
+```
+hf download Systran/faster-whisper-large-v3 --local-dir models/large-v3
+python whatsapp_viewer.py "chat.txt" --dir "path/to/chat/folder" --transcribe --local-stt-model "models/large-v3"
+```
+
+To use the optional OpenAI API instead, pass `--transcription-backend openai` and set `OPENAI_API_KEY`.
 
 ### Transcription correction
 
@@ -104,16 +120,24 @@ Descriptions are displayed inline below each image. Useful when images are photo
 
 Descriptions are cached as `.img.txt` files next to each image. Re-running skips already-described files.
 
+### Printing
+
+The generated HTML has an A4 multi-page print stylesheet with `print-color-adjust: exact`. Use your browser's **Print** command, choose **Save as PDF**, set paper size to **A4**, and enable **Background graphics**. Message cards stay intact across page breaks, and the bottom input bar renders cleanly at the end of the conversation.
+
 ### All options
 
 | Argument | Description |
 |---|---|
 | `chat_txt` | Chat text file (default: `chat.txt`) |
 | `media_dir` | Media directory (default: `.`) |
-| `output_html` | Output HTML file (default: `output.html`) |
-| `--dir DIR` | Base directory for all files |
+| `output_html` | Output HTML file (default: `output/output.html`) |
+| `--dir DIR` | Base directory for input files |
 | `--me NAME` | Your name in the chat (right-aligns your messages) |
-| `--transcribe` | Transcribe audio files using OpenAI API |
+| `--chat-title TITLE` | Title shown in the generated chat header |
+| `--transcribe` | Transcribe audio locally with Whisper |
+| `--transcription-backend BACKEND` | `local` (default) or `openai` |
+| `--local-stt-model MODEL` | Local Whisper model (default: `large-v3`) |
+| `--transcription-language CODE` | Spoken language code for local transcription, e.g. `ml` for Malayalam (default: auto-detect) |
 | `--transcribe-only-x-audios N` | Limit to first N audios/PDFs |
 | `--stt-model MODEL` | Speech-to-text model (default: `gpt-4o-mini-transcribe`) |
 | `--correct` | Correct transcriptions using LLM with conversation context |

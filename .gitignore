@@ -5,3 +5,6 @@
 # Ignore all subdirectories (except sample/)
 */
 !sample/
+
+# Generated outputs
+output/
