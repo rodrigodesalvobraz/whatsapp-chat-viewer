@@ -2,3 +2,5 @@ openai>=1.0
 langdetect>=1.0
 prompt_toolkit>=3.0
 pymupdf>=1.24
+faster-whisper>=1.2
+av>=11,<19
